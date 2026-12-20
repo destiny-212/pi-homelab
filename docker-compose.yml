@@ -1,0 +1,102 @@
+# Stack ديال السيرفر ديالك — Raspberry Pi 4 (4 GB)
+# بدل كل "BADLO_HADA" بكلمة سر ديالك قبل ما تشغل.
+
+services:
+  pihole:
+    container_name: pihole
+    image: pihole/pihole:latest
+    restart: unless-stopped
+    ports:
+      - "53:53/tcp"
+      - "53:53/udp"
+      - "8081:80/tcp"
+    environment:
+      TZ: Africa/Casablanca
+      FTLCONF_webserver_api_password: "BADLO_HADA"
+      FTLCONF_dns_listeningMode: "all"
+    volumes:
+      - ./pihole/etc-pihole:/etc/pihole
+    cap_add:
+      - NET_ADMIN
+      - SYS_NICE
+
+  n8n:
+    container_name: n8n
+    image: docker.n8n.io/n8nio/n8n
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      - GENERIC_TIMEZONE=Africa/Casablanca
+      - TZ=Africa/Casablanca
+      - N8N_SECURE_COOKIE=false
+      - N8N_DIAGNOSTICS_ENABLED=false
+      - EXECUTIONS_DATA_PRUNE=true
+      - EXECUTIONS_DATA_MAX_AGE=168
+    volumes:
+      - n8n_data:/home/node/.n8n
+
+  uptime-kuma:
+    container_name: uptime-kuma
+    image: louislam/uptime-kuma:2
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    volumes:
+      - uptime_data:/app/data
+
+  homepage:
+    container_name: homepage
+    image: ghcr.io/gethomepage/homepage:latest
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      - HOMEPAGE_ALLOWED_HOSTS=*
+    volumes:
+      - ./homepage:/app/config
+
+  nextcloud-db:
+    container_name: nextcloud-db
+    image: mariadb:11
+    restart: unless-stopped
+    command: --transaction-isolation=READ-COMMITTED --binlog-format=ROW
+    environment:
+      - MYSQL_ROOT_PASSWORD=BADLO_HADA_ROOT
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+      - MYSQL_PASSWORD=BADLO_HADA
+    volumes:
+      - nc_db:/var/lib/mysql
+
+  nextcloud-redis:
+    container_name: nextcloud-redis
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  nextcloud:
+    container_name: nextcloud
+    image: nextcloud:apache
+    restart: unless-stopped
+    ports:
+      - "8080:80"
+    depends_on:
+      - nextcloud-db
+      - nextcloud-redis
+    environment:
+      - MYSQL_HOST=nextcloud-db
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+      - MYSQL_PASSWORD=BADLO_HADA
+      - REDIS_HOST=nextcloud-redis
+      - NEXTCLOUD_ADMIN_USER=admin
+      - NEXTCLOUD_ADMIN_PASSWORD=BADLO_HADA_ADMIN
+      - NEXTCLOUD_TRUSTED_DOMAINS=192.168.1.50
+    volumes:
+      - nc_data:/var/www/html
+
+volumes:
+  n8n_data:
+  uptime_data:
+  nc_db:
+  nc_data:
